@@ -1,6 +1,7 @@
 process.env.NODE_ENV = "test";
 process.env.PORT = "4000";
 process.env.DATABASE_URL = "postgresql://resonart:resonart@localhost:5432/resonart_test";
+process.env.DIRECT_URL = "postgresql://resonart:resonart@localhost:5432/resonart_test";
 process.env.FRONTEND_URL = "http://localhost:5173";
 process.env.CORS_ORIGINS = "http://localhost:5173";
 process.env.ACCESS_TOKEN_SECRET = "test-access-secret-that-is-long-enough";
@@ -14,6 +15,7 @@ process.env.MAIL_FROM = "Resonart <hello@test.local>";
 process.env.SMTP_HOST = "localhost";
 process.env.SMTP_PORT = "1025";
 process.env.SMTP_SECURE = "false";
+process.env.RESEND_API_KEY = "";
 process.env.APP_BASE_URL = "http://localhost:5173";
 process.env.API_BASE_URL = "http://localhost:4000";
 process.env.STRIPE_SECRET_KEY = "sk_test_123";
