@@ -1,0 +1,170 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum InteractionType {
+  SKIP
+  FEEDBACK
+}
+
+enum PriceRange {
+  UNDER_500
+  BETWEEN_500_1500
+  BETWEEN_1500_5000
+  ABOVE_5000
+}
+
+enum CreditLedgerEntryType {
+  FREE_GRANT
+  PURCHASE
+  CONSUMPTION
+  ADJUSTMENT
+}
+
+enum BillingPurchaseStatus {
+  PENDING
+  COMPLETED
+  CANCELLED
+  FAILED
+}
+
+model Artist {
+  id                     String                   @id @default(cuid())
+  email                  String                   @unique
+  passwordHash           String
+  slug                   String                   @unique
+  emailVerifiedAt        DateTime?
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+  artworks               Artwork[]
+  creditLedgerEntries    CreditLedgerEntry[]
+  billingPurchases       BillingPurchase[]
+  emailVerificationToken EmailVerificationToken[]
+  publicSessions         PublicSession[]
+  refreshTokens          RefreshToken[]
+}
+
+model EmailVerificationToken {
+  id         String   @id @default(cuid())
+  artistId   String
+  tokenHash  String   @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime @default(now())
+  artist     Artist   @relation(fields: [artistId], references: [id], onDelete: Cascade)
+
+  @@index([artistId])
+  @@index([expiresAt])
+}
+
+model RefreshToken {
+  id                String        @id @default(cuid())
+  artistId          String
+  tokenHash         String        @unique
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  userAgent         String?
+  ipAddress         String?
+  replacedByTokenId String?       @unique
+  lastUsedAt        DateTime?
+  createdAt         DateTime      @default(now())
+  artist            Artist        @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  replacedByToken   RefreshToken? @relation("RefreshTokenRotation", fields: [replacedByTokenId], references: [id])
+  previousToken     RefreshToken? @relation("RefreshTokenRotation")
+
+  @@index([artistId])
+  @@index([expiresAt])
+}
+
+model Artwork {
+  id          String                @id @default(cuid())
+  artistId    String
+  title       String
+  imageUrl    String
+  description String?
+  isArchived  Boolean               @default(false)
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  artist      Artist                @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  interactions FeedbackInteraction[]
+
+  @@index([artistId, isArchived])
+}
+
+model PublicSession {
+  id          String                @id @default(cuid())
+  artistId    String
+  tokenHash   String                @unique
+  createdAt   DateTime              @default(now())
+  lastSeenAt  DateTime              @default(now())
+  artist      Artist                @relation(fields: [artistId], references: [id], onDelete: Cascade)
+  interactions FeedbackInteraction[]
+
+  @@index([artistId, createdAt])
+}
+
+model FeedbackInteraction {
+  id              String          @id @default(cuid())
+  artworkId       String
+  publicSessionId String
+  interactionType InteractionType
+  text            String?
+  priceRange      PriceRange?
+  purchaseIntent  Boolean?
+  createdAt       DateTime        @default(now())
+  artwork         Artwork         @relation(fields: [artworkId], references: [id], onDelete: Cascade)
+  publicSession   PublicSession   @relation(fields: [publicSessionId], references: [id], onDelete: Cascade)
+
+  @@unique([artworkId, publicSessionId])
+  @@index([publicSessionId])
+  @@index([artworkId, interactionType])
+  @@index([createdAt])
+}
+
+model CreditLedgerEntry {
+  id              String                @id @default(cuid())
+  artistId        String
+  type            CreditLedgerEntryType
+  amount          Int
+  reason          String
+  metadata        Json?
+  sourceReference String?               @unique
+  createdAt       DateTime              @default(now())
+  artist          Artist                @relation(fields: [artistId], references: [id], onDelete: Cascade)
+
+  @@index([artistId, createdAt])
+  @@index([artistId, type, createdAt])
+}
+
+model BillingPurchase {
+  id                      String                @id @default(cuid())
+  artistId                String
+  stripeCheckoutSessionId String                @unique
+  stripePaymentIntentId   String?               @unique
+  stripeCustomerEmail     String?
+  amountCents             Int
+  currency                String
+  creditsGranted          Int
+  status                  BillingPurchaseStatus @default(PENDING)
+  metadata                Json?
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
+  completedAt             DateTime?
+  artist                  Artist                @relation(fields: [artistId], references: [id], onDelete: Cascade)
+
+  @@index([artistId, createdAt])
+}
+
+model ProcessedWebhookEvent {
+  id          String   @id @default(cuid())
+  provider    String
+  eventId     String   @unique
+  type        String
+  payload     Json?
+  processedAt DateTime @default(now())
+}

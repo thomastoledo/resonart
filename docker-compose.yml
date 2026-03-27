@@ -1,0 +1,87 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: resonart
+      POSTGRES_USER: resonart
+      POSTGRES_PASSWORD: resonart
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U resonart -d resonart"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    working_dir: /app
+    command: sh -c "npm install && npm run prisma:generate && npm run dev"
+    volumes:
+      - ./backend:/app
+      - backend_node_modules:/app/node_modules
+    environment:
+      NODE_ENV: development
+      PORT: 4000
+      DATABASE_URL: postgresql://resonart:resonart@postgres:5432/resonart
+      FRONTEND_URL: http://localhost:5173
+      CORS_ORIGINS: http://localhost:5173
+      ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:-replace-with-a-long-random-secret-at-least-32-characters}
+      COOKIE_SIGNING_SECRET: ${COOKIE_SIGNING_SECRET:-replace-with-a-long-random-cookie-secret}
+      PUBLIC_SESSION_COOKIE_SIGNING_SECRET: ${PUBLIC_SESSION_COOKIE_SIGNING_SECRET:-replace-with-a-second-long-random-cookie-secret}
+      ACCESS_TOKEN_TTL_MINUTES: 15
+      REFRESH_TOKEN_TTL_DAYS: 30
+      EMAIL_VERIFICATION_TTL_HOURS: 24
+      MAIL_PROVIDER: smtp
+      MAIL_FROM: Resonart <hello@resonart.local>
+      SMTP_HOST: mailhog
+      SMTP_PORT: 1025
+      SMTP_SECURE: "false"
+      APP_BASE_URL: http://localhost:5173
+      API_BASE_URL: http://localhost:4000
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_CREDIT_PACK_AMOUNT_CENTS: 500
+      STRIPE_CREDIT_PACK_CREDITS: 500
+      FREE_CREDIT_GRANT: 100
+      LOG_LEVEL: info
+      TRUST_PROXY: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+    ports:
+      - "4000:4000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- --host 0.0.0.0"
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    environment:
+      VITE_API_URL: http://localhost:4000/api
+      VITE_APP_NAME: Resonart
+    depends_on:
+      - backend
+    ports:
+      - "5173:5173"
+
+volumes:
+  postgres_data:
+  backend_node_modules:
+  frontend_node_modules:
